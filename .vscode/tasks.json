@@ -1,0 +1,163 @@
+// This file defines tasks that VS Code can execute.
+// Tasks can be run manually or automatically by launch.json.
+
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // BUILD WINDOWS DEBUG
+      // Compiles the native Windows application with debug symbols.
+      "label": "Build Windows Debug",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/d", "/c",
+        "${workspaceFolder}\\BuildWindows.bat",
+        "Debug"
+      ],
+      "group": "build", // Makes this task available through Ctrl+Shift+B.
+      "problemMatcher": "$msCompile" // Parses MSVC compiler errors into VS Code's Problems panel.
+    },
+    {
+      // BUILD WINDOWS RELEASE
+      // Compiles the optimized native Windows application.
+      "label": "Build Windows Release",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/d", "/c",
+        "${workspaceFolder}\\BuildWindows.bat",
+        "Release"
+      ],
+      "group": "build",
+      "problemMatcher": "$msCompile"
+    },
+    {
+        // RUN WINDOWS RELEASE
+        // Builds and runs the optimized Windows executable.
+        // Does not attach VS Code's debugger.
+        "label": "Run Windows Release",
+        "type": "process",
+        "command": "cmd.exe",
+        "args": [
+            "/d", "/c",
+            "${workspaceFolder}\\RunWindows.bat"
+        ],
+        "problemMatcher": []
+    },
+    {
+      // BUILD WEB DEBUG
+      // Compiles the application to WebAssembly with debug symbols.
+      "label": "Build Web Debug",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/d", "/c",
+        "${workspaceFolder}\\BuildWeb.bat",
+        "Debug"
+      ],
+      "group": "build",
+      "problemMatcher": "$gcc" // Parses GCC/Clang-style compiler errors.
+    },
+    {
+      // BUILD WEB RELEASE
+      // Compiles optimized WebAssembly.
+      "label": "Build Web Release",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/d", "/c",
+        "${workspaceFolder}\\BuildWeb.bat",
+        "Release"
+      ],
+      "group": "build",
+      "problemMatcher": "$gcc"
+    },
+    {
+      // RUN WEB RELEASE
+      // Builds and opens the Release version in a browser.
+      "label": "Run Web Release",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/d", "/c",
+        "${workspaceFolder}\\RunWeb.bat",
+        "Release"
+      ],
+      "problemMatcher": []
+    },
+    {
+      // BUILD ALL
+      // Builds Windows and Web, both Debug and Release.
+      "label": "Build All",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+          "Build Windows Debug",
+          "Build Windows Release",
+          "Build Web Debug",
+          "Build Web Release"
+      ],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      // START WEB DEBUG SERVER
+      // Starts a local HTTP server for the Debug WebAssembly files.
+      // Required when debugging the web application through F5.
+      "label": "Start Web Debug Server",
+      "type": "process",
+      "command": "python",
+      "args": [
+        "-u",
+        "-m",
+        "http.server",
+        "8080",
+        "--directory",
+        "${workspaceFolder}/Build/Web/Debug"
+      ],
+      "isBackground": true, // The server remains active instead of exiting immediately.
+
+      // Detects when the server is ready to accept connections.
+      // VS Code waits for this message before launching Chrome.
+      "problemMatcher": {
+        "owner": "custom", // Somehow fixes the Visual Studio Problem where the Web Debug launch will only build and not open the browser.
+        "pattern": {
+          "regexp": "^(?!)"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^.*$",
+          "endsPattern": "Serving HTTP on"
+        }
+      }
+    },
+    {
+      // STOP WEB DEBUG SERVER
+      // Only stops this project's Python HTTP server on port 8080.
+      // Runs after debugging, and before launching to clear stale servers.
+      "label": "Stop Web Debug Server",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "$dir = '${workspaceFolder}/Build/Web/Debug'; Get-CimInstance Win32_Process -Filter \"Name = 'python.exe'\" | Where-Object { $_.CommandLine -like '*-m http.server 8080*' -and $_.CommandLine -like \"*$dir*\" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
+      ],
+      "problemMatcher": []
+    },
+    {
+      // PREPARE WEB DEBUG
+      // Build, remove any stale server, then start a fresh server.
+      // Called automatically by launch.json when pressing F5.
+      "label": "Prepare Web Debug",
+      "dependsOrder": "sequence", // Execute dependencies in order.
+      "dependsOn": [
+        "Build Web Debug",
+        "Stop Web Debug Server",
+        "Start Web Debug Server"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

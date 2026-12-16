@@ -1,0 +1,71 @@
+{
+  "version": 3,
+
+  "configurePresets": [
+    {
+      "name": "windows-debug",
+      "displayName": "Windows Debug",
+      "description": "Configure the native Windows application using MSVC.",
+
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+
+      "binaryDir": "${sourceDir}/Build/Windows"
+    },
+    {
+      "name": "windows-release",
+      "displayName": "Windows Release",
+      "description": "Reuse the Windows configuration for Release builds.",
+
+      "inherits": "windows-debug"
+    },
+    {
+      "name": "web-debug",
+      "displayName": "Web Debug",
+      "description": "Configure an Emscripten Debug build using Ninja.",
+
+      "generator": "Ninja",
+
+      "binaryDir": "${sourceDir}/Build/Web/Debug",
+
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_TOOLCHAIN_FILE": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake"
+      }
+    },
+    {
+      "name": "web-release",
+      "displayName": "Web Release",
+      "description": "Configure an optimized Emscripten Release build.",
+
+      "inherits": "web-debug",
+
+      "binaryDir": "${sourceDir}/Build/Web/Release",
+
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+
+  "buildPresets": [
+    {
+      "name": "windows-debug",
+      "configurePreset": "windows-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-release",
+      "configurePreset": "windows-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "web-debug",
+      "configurePreset": "web-debug"
+    },
+    {
+      "name": "web-release",
+      "configurePreset": "web-release"
+    }
+  ]
+}

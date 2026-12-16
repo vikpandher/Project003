@@ -1,0 +1,9 @@
+# ============================================================
+# .gitignore
+#
+# Files and directories that Git should not track.
+# ============================================================
+
+# Ignore all generated build files and directories.
+# Includes both Windows and Emscripten Debug/Release builds.
+/Build/

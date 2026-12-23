@@ -2,82 +2,68 @@
 
 #include <SDL3/SDL.h>
 
-#include <chrono>
-#include <cstdint>
+#include <stdbool.h>
+#include <stdint.h>
 
-namespace P003
+typedef struct P03_InputState
 {
+    bool pausePressed;
+} P03_InputState;
 
-struct InputState
+typedef struct P03_GameplayState
 {
-    bool pausePressed = false;
-};
+    uint64_t tick;
+} P03_GameplayState;
 
-struct GameplayInputFrame
+typedef struct P03_MenuState
 {
-};
+    uint64_t tick;
+} P03_MenuState;
 
-struct GameplayState
+typedef struct P03_MenuRenderSnapshot
 {
-    std::uint64_t tick = 0;
-};
+    bool gameplayPaused;
+} P03_MenuRenderSnapshot;
 
-struct MenuState
+typedef struct P03_Application
 {
-    std::uint64_t tick = 0;
-};
+    SDL_Window* window;
+    SDL_Renderer* renderer;
 
-struct GameplayRenderSnapshot
-{
-};
+    P03_InputState input;
+    P03_GameplayState gameplay;
+    P03_MenuState menu;
 
-struct MenuRenderSnapshot
-{
-    bool gameplayPaused = false;
-};
+    P03_MenuRenderSnapshot menuRender;
 
-struct Application
-{
-    SDL_Window* window = nullptr;
-    SDL_Renderer* renderer = nullptr;
+    uint64_t lastIteration;  // Nanoseconds. Accumulators use seconds.
 
-    InputState input;
-    GameplayState gameplay;
-    MenuState menu;
+    bool gameplayPaused;
+    double gameplayAccumulatedTime;
 
-    GameplayRenderSnapshot gameplayRender;
-    MenuRenderSnapshot menuRender;
-
-    std::chrono::steady_clock::time_point lastIteration =
-        std::chrono::steady_clock::now();
-
-    bool gameplayPaused = false;
-    std::chrono::duration<double> gameplayAccumulatedTime{0.0};
-
-    bool menuPaused = false;
-    std::chrono::duration<double> menuAccumulatedTime{0.0};
-};
+    bool menuPaused;
+    double menuAccumulatedTime;
+} P03_Application;
 
 // Input and menu systems.
-void RecordInputEvent(InputState& input, const SDL_Event& event);
-void UpdateMenuInput(Application& app);
-void UpdateMenu(MenuState& menu, std::chrono::duration<double> elapsedTime);
-void UpdateMenuPhysics(MenuState& menu,
-                       std::chrono::duration<double> elapsedTime);
+void P03_App_RecordInputEvent(
+    P03_InputState* inputPtr,
+    const SDL_Event* eventPtr);
+void P03_App_UpdateMenuInput(P03_Application* appPtr);
+void P03_App_UpdateMenu(P03_MenuState* menuPtr, double elapsedTime);
+void P03_App_UpdateMenuPhysics(
+    P03_MenuState* menuPtr,
+    double elapsedTime);
 
 // Fixed-timestep gameplay systems.
-GameplayInputFrame UpdateGameplayInput(InputState& input);
-void UpdateGameplay(GameplayState& gameplay, const GameplayInputFrame& input);
-void UpdatePhysics(GameplayState& gameplay);
-void SaveGameplaySnapshot(const GameplayState& gameplay,
-                          const GameplayInputFrame& input);
+void P03_App_UpdateGameplay(P03_GameplayState* gameplayPtr);
+void P03_App_UpdatePhysics(P03_GameplayState* gameplayPtr);
+void P03_App_SaveGameplaySnapshot(const P03_GameplayState* gameplayPtr);
 
 // Rendering based on snapshots rather than live simulation state.
-GameplayRenderSnapshot MakeGameplayRenderSnapshot(
-    const GameplayState& gameplay);
-MenuRenderSnapshot MakeMenuRenderSnapshot(const MenuState& menu,
-                                          bool gameplayPaused);
-void Render(SDL_Renderer* renderer,
-            const GameplayRenderSnapshot& gameplaySnapshot,
-            const MenuRenderSnapshot& menuSnapshot);
-}
+P03_MenuRenderSnapshot P03_App_MakeMenuRenderSnapshot(
+    const P03_MenuState* menuPtr,
+    bool gameplayPaused);
+void P03_App_Render(
+    SDL_Renderer* rendererPtr,
+    const P03_MenuRenderSnapshot* menuSnapshotPtr);

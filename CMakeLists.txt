@@ -1,7 +1,7 @@
 # ============================================================
 # CMakeLists.txt
 #
-# Defines the Project003 C++ application.
+# Defines the Project003 C application.
 #
 # Supports two compilation targets:
 #   - Windows: MSVC
@@ -14,27 +14,31 @@
 # Minimum version of CMake required.
 cmake_minimum_required(VERSION 3.21)
 
-# Define the project and enable C++ compilation.
-project(Project003 LANGUAGES CXX)
+# Define the project and enable C compilation.
+project(Project003 LANGUAGES C)
 
-# Require C++17 or newer
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# Require C17 or newer
+set(CMAKE_C_STANDARD 17)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
 # Build SDL3 statically instead of as a DLL.
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
+
+# Emscripten's WebGPU port requires C++ linking.
+if(EMSCRIPTEN)
+    set(SDL_WEBGPU OFF CACHE BOOL "" FORCE)
+endif()
 
 # Add the SDL3 source code to our CMake project.
 # EXCLUDE_FROM_ALL skips unrelated SDL targets.
 add_subdirectory(Vendor/SDL EXCLUDE_FROM_ALL)
 
 # Define the executable and its source files
-# Additional .cpp files can be added here
 add_executable(Project003
-    Source/Application.cpp
+    Source/Application.c
     Source/Application.h
-    Source/Main.cpp
+    Source/Main.c
 )
 
 # Use the Windows GUI subsystem for Release builds.

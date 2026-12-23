@@ -3,7 +3,7 @@
 REM ============================================================
 REM BuildWeb.bat
 REM
-REM Builds the C++ project for WebAssembly using Emscripten.
+REM Builds the C project for WebAssembly using Emscripten.
 REM
 REM Usage:
 REM     BuildWeb.bat Debug
@@ -30,7 +30,7 @@ if not "%CONFIG%"=="debug" if not "%CONFIG%"=="release" (
 )
 
 REM Initialize the Emscripten SDK environment.
-REM This configures paths for emcc, em++, and SDK dependencies.
+REM This configures paths for emcc and SDK dependencies.
 REM The environment is automatically configured each time this runs.
 call "C:\Users\vikpa\Documents\Dev\emsdk\emsdk_env.bat"
 if errorlevel 1 (

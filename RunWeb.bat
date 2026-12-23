@@ -3,7 +3,7 @@
 REM ============================================================
 REM RunWeb.bat
 REM
-REM Builds and runs the C++ WebAssembly application in Chrome.
+REM Builds and runs the C WebAssembly application in Chrome.
 REM
 REM Usage:
 REM     RunWeb.bat Debug

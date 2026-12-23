@@ -3,7 +3,7 @@
 REM ============================================================
 REM BuildWindows.bat
 REM
-REM Builds the C++ project for Windows using MSVC.
+REM Builds the C project for Windows using MSVC.
 REM
 REM Usage:
 REM     BuildWindows.bat Debug

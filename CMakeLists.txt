@@ -34,20 +34,16 @@ endif()
 # EXCLUDE_FROM_ALL skips unrelated SDL targets.
 add_subdirectory(Vendor/SDL EXCLUDE_FROM_ALL)
 
-# Define the executable and its source files
+# Define the executable and its source files.
 add_executable(Project003
-    Source/Application.c
-    Source/Application.h
+    Source/Engine.c
+    Source/Engine.h
     Source/Main.c
+    Source/Time.h
 )
 
-# Use the Windows GUI subsystem for Release builds.
-# Debug builds retain the console subsystem.
-if(WIN32)
-    set_target_properties(Project003 PROPERTIES
-        WIN32_EXECUTABLE $<CONFIG:Release>
-    )
-endif()
+# Select the implementation backends.
+target_sources(Project003 PRIVATE Source/Backends/SDL3Time.c)
 
 # Link SDL3 to the application.
 # CMake also supplies the required SDL headers.
@@ -61,12 +57,6 @@ if(EMSCRIPTEN)
     # Emscripten also generates JavaScript and WebAssembly files.
     set_target_properties(Project003 PROPERTIES
         SUFFIX ".html"
-    )
-
-    # Enable integration with Emscripten's emrun utility.
-    # This allows emrun to capture stdout and stderr output.
-    target_link_options(Project003 PRIVATE
-        "--emrun"
     )
 
     # WEB DEBUG COMPILER OPTIONS

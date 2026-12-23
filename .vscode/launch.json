@@ -15,7 +15,7 @@
       "args": [], // Command-line arguments passed to the application.
       "stopAtEntry": false, // If true, pause at the program's entry point.
       "cwd": "${workspaceFolder}", // Working directory of the launched application.
-      "externalConsole": true, // Open a separate console window.
+      "console": "integratedTerminal", // Use the VS Code integrated terminal.
       "preLaunchTask": "Build Windows Debug" // Run this task from tasks.json before starting the debugger.
     },
     {

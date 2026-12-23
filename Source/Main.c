@@ -1,151 +1,111 @@
-#define SDL_MAIN_USE_CALLBACKS 1
-#include "Application.h"
-#include <SDL3/SDL_main.h>
+#include "Engine.h"
 
-// Called once when the application starts.
-SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
+#include <inttypes.h>
+#include <stdio.h>
+
+#define NS_PER_SECOND 1000000000ULL
+
+typedef struct PerformanceStats
 {
-    (void)argc;
-    (void)argv;
+    uint64_t lastReport_ns;
+    uint64_t previousFrameCount;
+    uint64_t previousUpdateCount;
+    uint64_t updatesThisFrame;
+    uint64_t minUpdatesPerFrame;
+    uint64_t maxUpdatesPerFrame;
+} PerformanceStats;
 
-    // SDL callbacks share this object until SDL_AppQuit frees it.
-    P03_Application* appPtr = SDL_calloc(1, sizeof(*appPtr));
-    if (appPtr == NULL)
-    {
-        SDL_Log("P03_Application allocation failed");
-        return SDL_APP_FAILURE;
-    }
-
-    *appstate = appPtr;
-
-    SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, "60");
-
-    if (!SDL_Init(SDL_INIT_VIDEO))
-    {
-        SDL_Log("SDL_Init failed: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    if (!SDL_CreateWindowAndRenderer("Project003", 480, 360,
-                                    SDL_WINDOW_RESIZABLE,
-                                    &appPtr->window, &appPtr->renderer))
-    {
-        SDL_Log("Window creation failed: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    if (!SDL_SetRenderVSync(appPtr->renderer, 1))
-    {
-        SDL_Log("VSync failed: %s", SDL_GetError());
-    }
-    appPtr->lastIteration = SDL_GetTicksNS();
-    return SDL_APP_CONTINUE;
+static void BeforeFrame(P03_Engine* enginePtr)
+{
+    PerformanceStats* statsPtr = enginePtr->sharedDataPtr;
+    statsPtr->updatesThisFrame = 0;
 }
 
-// Called whenever SDL receives an event (keyboard, mouse, window resize, etc.).
-SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
+static void BeforeUpdate(P03_Engine* enginePtr)
 {
-    if (event->type == SDL_EVENT_QUIT)
-    {
-        return SDL_APP_SUCCESS;
-    }
-
-    P03_Application* appPtr = appstate;
-    P03_App_RecordInputEvent(&appPtr->input, event);
-    return SDL_APP_CONTINUE;
+    PerformanceStats* statsPtr = enginePtr->sharedDataPtr;
+    ++statsPtr->updatesThisFrame;
 }
 
-// Called repeatedly by SDL while the application is running.
-SDL_AppResult SDL_AppIterate(void* appstate)
+static void AfterFrame(P03_Engine* enginePtr)
 {
-    const double GAMEPLAY_TICK_DURATION = 1.0 / 60.0;
-    const double MENU_TICK_DURATION = 1.0 / 60.0;
-    const double MAX_ELAPSED_TIME = 0.25;
+    const uint64_t updateRate_Hz = enginePtr->settings.updateRate_Hz;
 
-    P03_Application* appPtr = appstate;
+    PerformanceStats* statsPtr = enginePtr->sharedDataPtr;
 
-    const uint64_t now = SDL_GetTicksNS();
-    double elapsedTime = (now - appPtr->lastIteration) / 1.0e9;
-    appPtr->lastIteration = now;
-
-    // Avoid a huge catch-up loop when returning to a backgrounded tab.
-    if (elapsedTime > MAX_ELAPSED_TIME)
+    if (statsPtr->updatesThisFrame < statsPtr->minUpdatesPerFrame)
     {
-        elapsedTime = MAX_ELAPSED_TIME;
+        statsPtr->minUpdatesPerFrame = statsPtr->updatesThisFrame;
     }
 
-    // Pause controls must work even when both simulations are paused.
-    const bool wasGameplayPaused = appPtr->gameplayPaused;
-    const bool wasMenuPaused = appPtr->menuPaused;
-    P03_App_UpdateMenuInput(appPtr);
-
-    // Discard paused time, including the iteration that resumes each loop.
-    if (appPtr->menuPaused || wasMenuPaused)
+    if (statsPtr->updatesThisFrame > statsPtr->maxUpdatesPerFrame)
     {
-        appPtr->menuAccumulatedTime = 0.0;
-    }
-    else
-    {
-        appPtr->menuAccumulatedTime += elapsedTime;
-
-        while (appPtr->menuAccumulatedTime >= MENU_TICK_DURATION)
-        {
-            P03_App_UpdateMenu(&appPtr->menu, MENU_TICK_DURATION);
-            P03_App_UpdateMenuPhysics(&appPtr->menu, MENU_TICK_DURATION);
-            appPtr->menu.tick += 1;
-
-            appPtr->menuAccumulatedTime -= MENU_TICK_DURATION;
-        }
+        statsPtr->maxUpdatesPerFrame = statsPtr->updatesThisFrame;
     }
 
-    if (appPtr->gameplayPaused || wasGameplayPaused)
+    // Measure real time independently of the engine's simulation time clamp.
+    const uint64_t now_ns = enginePtr->lastFrame_ns;
+    const uint64_t elapsed_ns = now_ns - statsPtr->lastReport_ns;
+
+    if (elapsed_ns >= NS_PER_SECOND)
     {
-        appPtr->gameplayAccumulatedTime = 0.0;
+        const double elapsed_s = (double)elapsed_ns / NS_PER_SECOND;
+        const uint64_t frames =
+            enginePtr->frameCount - statsPtr->previousFrameCount;
+        const uint64_t updates =
+            enginePtr->updateCount - statsPtr->previousUpdateCount;
+
+        printf("FPS: %.2f | UPS: %.2f | Updates/Frame: %.3f"
+               " | Min: %" PRIu64 " | Max: %" PRIu64 "\n",
+               frames / elapsed_s, updates / elapsed_s, (double)updates / frames,
+               statsPtr->minUpdatesPerFrame, statsPtr->maxUpdatesPerFrame);
+        fflush(stdout);
+
+        statsPtr->lastReport_ns = now_ns;
+        statsPtr->previousFrameCount = enginePtr->frameCount;
+        statsPtr->previousUpdateCount = enginePtr->updateCount;
+        statsPtr->minUpdatesPerFrame = UINT64_MAX;
+        statsPtr->maxUpdatesPerFrame = 0;
     }
-    else
+
+    if (enginePtr->updateCount >= 10 * updateRate_Hz)
     {
-        appPtr->gameplayAccumulatedTime += elapsedTime;
-
-        // Zero ticks if early; multiple ticks if the simulation is behind.
-        while (appPtr->gameplayAccumulatedTime >= GAMEPLAY_TICK_DURATION)
-        {
-            P03_App_UpdateGameplay(&appPtr->gameplay);
-            P03_App_UpdatePhysics(&appPtr->gameplay);
-            appPtr->gameplay.tick += 1;
-            P03_App_SaveGameplaySnapshot(&appPtr->gameplay);
-
-            appPtr->gameplayAccumulatedTime -= GAMEPLAY_TICK_DURATION;
-        }
+        P03_Engine_Stop(enginePtr);
     }
-
-    appPtr->menuRender =
-        P03_App_MakeMenuRenderSnapshot(&appPtr->menu,
-                                               appPtr->gameplayPaused);
-    P03_App_Render(appPtr->renderer, &appPtr->menuRender);
-
-    return SDL_APP_CONTINUE;
 }
 
-// Called once when the application is shutting down.
-void SDL_AppQuit(void* appstate, SDL_AppResult result)
+static void ShutdownCleanup(P03_Engine* enginePtr)
 {
-    (void)result;
+    printf("Shutdown after %" PRIu64 " frames and %" PRIu64 " updates.\n",
+           enginePtr->frameCount, enginePtr->updateCount);
+    fflush(stdout);
+}
 
-    P03_Application* appPtr = appstate;
-    if (appPtr != NULL)
+int main(void)
+{
+    // On WebAssembly, the browser keeps calling the engine after main returns.
+    static P03_Engine engine = {0};
+    static PerformanceStats stats = {0};
+
+    P03_EngineSettings settings = {0};
+    settings.updateRate_Hz = 60;
+    settings.frameRate_fps = 60;
+    settings.maxElapsedTime_s = 0.25;
+
+    if (!P03_Engine_Initialize(&engine, &settings))
     {
-        if (appPtr->renderer != NULL)
-        {
-            SDL_DestroyRenderer(appPtr->renderer);
-            appPtr->renderer = NULL;
-        }
-
-        if (appPtr->window != NULL)
-        {
-            SDL_DestroyWindow(appPtr->window);
-            appPtr->window = NULL;
-        }
-
-        SDL_free(appPtr);
+        return 1;
     }
+
+    engine.sharedDataPtr = &stats;
+    engine.callbacks.BeforeFrameFunc = BeforeFrame;
+    engine.callbacks.BeforeUpdateFunc = BeforeUpdate;
+    engine.callbacks.AfterFrameFunc = AfterFrame;
+    engine.callbacks.ShutdownCleanupFunc = ShutdownCleanup;
+
+    stats.minUpdatesPerFrame = UINT64_MAX;
+    stats.lastReport_ns = engine.lastFrame_ns;
+    P03_Engine_Run(&engine);
+
+    return 0;
 }
